@@ -1,4 +1,7 @@
+// Shared TARNIP IOT Supabase project: the same accounts as the TARNIP app. The publishable key is safe in the browser;
+// row-level security and the admin_* functions decide what each person can see and change.
 window.TARNIP = {
-  url: "https://yfmhskwvyfwqvzgxobop.supabase.co",
-  key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlmbWhza3d2eWZ3cXZ6Z3hvYm9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2MzEwMjcsImV4cCI6MjExMDIwNzAyN30.b2LDZIqUZ3kUsyTSUHDcOL8HNQmpKLhUovZrRkUycd4"
+  url: "https://vnxietfoxngueixhclqk.supabase.co",
+  key: "sb_publishable_TXTkyho5OcoQvK4dcKUw9A_KpRorYS6",
+  products: { "watercontroller": "WaterController", "lora-gateway": "LoRa gateway", "lora-tracker": "LoRa tracker" }
 };

@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><title>Plans | TARNIP</title></head><body>
+<div id="app"></div>
+<script src="config.js"></script><script src="shared.js"></script>
+<script>
+let user, plans = [], mine = null, billing = "year";
+function draw() {
+  const cur = mine?.plan || "free";
+  $("#app").innerHTML = header(user, "plans") + `<main><h1>Plans</h1><p>One plan covers every TARNIP device on your account: water controllers, trackers and what comes next. Plans are only sold here; the app shows your limits.</p>
+  <div class="seg" role="group" aria-label="Billing"><button class="${billing === "month" ? "on" : ""}" onclick="billing='month';draw()">Monthly</button><button class="${billing === "year" ? "on" : ""}" onclick="billing='year';draw()">Yearly <small>2 months free</small></button></div>
+  <div class="plans">${plans.map(p => { const price = billing === "month" ? p.price_month : p.price_year;
+    return `<div class="card plan rv ${p.plan === "family" ? "hot" : ""}"><small>${esc(p.tagline)}</small><h3>${esc(p.name)}</h3><div class="amount">${price > 0 ? money(price) + `<span>/${billing === "month" ? "month" : "year"}</span>` : "Free"}</div>
+    <ul>${p.features.map(f => `<li>${esc(f)}</li>`).join("")}</ul><div>${user && p.plan === cur ? `<span class="pill ok">Your plan</span>` : p.plan === "free" ? "" : `<button onclick="choose('${esc(p.plan)}')">Choose ${esc(p.name)}</button>`}</div></div>`; }).join("")}</div>
+  <div id="ab"></div><p><small>Prices in Indian rupees. Online payment is coming soon: when you choose a plan we save the order and confirm it with you. If a plan lapses, your devices keep working within the free limits.</small></p></main>`;
+}
+async function choose(plan) {
+  if (!user) { $("#ab").scrollIntoView(); return authBox($("#ab"), () => location.reload(), "Sign in to choose a plan"); }
+  const id = await run(sb.rpc("place_order", { p_items: [{ plan, billing }] }));
+  if (id) $("main").innerHTML = `<h1>Order #${id} placed</h1><p>Thanks! We'll confirm your plan shortly. It shows under <a href="account.html">My account</a> and in the app as soon as it's active.</p>`;
+}
+(async () => {
+  user = await me();
+  plans = (await sb.from("plans").select("*").order("sort")).data || [];
+  if (user) mine = (await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle()).data;
+  if (mine && mine.current_period_end && new Date(mine.current_period_end) < new Date()) mine = null;
+  draw();
+})();
+</script></body></html>

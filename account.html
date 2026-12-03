@@ -1,13 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My products | TARNIP</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head><body>
-<header><a class="logo" href="./">TARNIP</a><a href="./">Shop</a><button class="alt" id="out" hidden>Sign out</button></header><main id="m"></main>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><title>My account | TARNIP</title></head><body>
+<div id="app"></div>
 <script src="config.js"></script><script src="shared.js"></script>
 <script>
 async function load() {
-  const u = await me(); if (!u) return authBox($("#m"), () => load());
-  $("#out").hidden = false; $("#out").onclick = async () => { await sb.auth.signOut(); load(); $("#out").hidden = true; };
-  const { data } = await sb.from("entitlements").select("id,products(name,summary,kind,slug,access_url,image_url)").eq("user_id", u.id);
-  $("#m").innerHTML = `<h1>My products</h1><div class="grid">${(data || []).map(e => `<div class="card rv">${pic(e.products)}<small>${e.products.kind}</small><h3>${esc(e.products.name)}</h3><p>${esc(e.products.summary)}</p>${e.products.access_url ? `<a class="btn" href="${esc(e.products.access_url)}" target="_blank" rel="noopener">Open software</a>` : "<small>Access link will be added soon.</small>"}<a href="./?p=${esc(e.products.slug)}">Product page</a></div>`).join("") || "<p>No products yet. Once an order is approved, it shows up here.</p>"}</div>`;
+  const u = await me();
+  if (!u) { $("#app").innerHTML = header(null, "account") + '<main id="m"></main>'; return authBox($("#m"), load); }
+  const [sub, plans, limits, devs, ents, orders] = await Promise.all([
+    sb.from("subscriptions").select("*").eq("user_id", u.id).maybeSingle().then(r => r.data),
+    sb.from("plans").select("plan,name").then(r => r.data || []),
+    sb.from("lora_plan_limits").select("*").then(r => r.data || []),
+    sb.from("devices").select("id,product").eq("owner", u.id).then(r => r.data || []),
+    sb.from("shop_entitlements").select("shop_products(name,summary,kind,slug,access_url,image_url)").eq("user_id", u.id).then(r => r.data || []),
+    sb.from("shop_orders").select("id,status,total,created_at,shop_order_items(name,qty,price)").eq("user_id", u.id).order("id", { ascending: false }).then(r => r.data || [])]);
+  const live = sub && ["active", "trialing", "past_due"].includes(sub.status) && (!sub.current_period_end || new Date(sub.current_period_end) > new Date());
+  const plan = live ? sub.plan : "free", pname = plans.find(p => p.plan === plan)?.name || plan, lim = limits.find(l => l.plan === plan);
+  const by = devs.reduce((m, d) => (m[d.product] = (m[d.product] || 0) + 1, m), {});
+  $("#app").innerHTML = header(u, "account", '<button class="alt" onclick="signOut()">Sign out</button>') + `<main>
+  <h1>My account</h1><p class="muted">${esc(u.email)}</p>
+  <div class="tiles">
+    <div class="tile"><small>Plan</small><b>${esc(pname)}</b><span>${live ? (sub.status === "past_due" ? "Payment due" : sub.current_period_end ? "Renews or ends " + day(sub.current_period_end) : "Active") : "Free limits"}</span></div>
+    ${lim ? `<div class="tile"><small>Trackers</small><b>${by["lora-tracker"] || 0} / ${lim.max_children}</b><span>Members per device: ${lim.max_members}, history: ${lim.history_days} day${lim.history_days > 1 ? "s" : ""}</span></div>` : ""}
+    ${Object.keys(TARNIP.products).filter(k => k !== "lora-tracker").map(k => `<div class="tile"><small>${productName(k)}</small><b>${by[k] || 0}</b><span>on your account</span></div>`).join("")}
+  </div>
+  <p><a class="btn" href="plans.html">${live ? "Change or renew plan" : "Upgrade"}</a></p>
+  <p><small>Devices are added in the TARNIP app. Device names and locations stay in the app and are never shown on this website.</small></p>
+  <h2>My products</h2><div class="grid">${ents.map(e => e.shop_products).filter(Boolean).map(p => `<div class="card rv">${pic(p)}<small>${esc(p.kind)}</small><h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><div class="row">${p.access_url ? `<a class="btn" href="${esc(p.access_url)}" target="_blank" rel="noopener">Open</a>` : ""}<a class="btn alt" href="./?p=${esc(p.slug)}">Product page</a></div></div>`).join("") || "<p>No products yet. Once an order is confirmed, it shows up here.</p>"}</div>
+  <h2>My orders</h2>${orders.length ? `<table><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th></tr>${orders.map(o => `<tr><td>#${o.id}<br><small>${day(o.created_at)}</small></td><td>${o.shop_order_items.map(i => esc(i.name) + (i.qty > 1 ? " × " + i.qty : "")).join("<br>")}</td><td>${money(o.total)}</td><td><span class="pill ${o.status === "paid" ? "ok" : o.status === "cancelled" ? "bad" : "warn"}">${o.status === "paid" ? "Confirmed" : o.status === "cancelled" ? "Cancelled" : "Waiting"}</span></td></tr>`).join("")}</table>` : "<p>No orders yet.</p>"}
+  </main>`;
 }
 load();
 </script></body></html>
