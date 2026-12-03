@@ -88,3 +88,5 @@ header a[aria-current=page]{color:var(--violet)}a{color:var(--violet)}code{font:
 .toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:70;background:var(--pale);border:1px solid var(--violet);padding:.7rem 1.2rem;box-shadow:0 0 24px -4px var(--violet);transition:opacity .5s}.toast.bad{border-color:#ff5a7a;color:#ff5a7a}.toast.out{opacity:0}
 [aria-busy=true]{opacity:.6}.page img{max-width:100%}
 @media(max-width:860px){.admin{grid-template-columns:1fr}#side{position:static;min-height:0;border-right:0;border-bottom:1px solid var(--line);grid-auto-flow:column;overflow-x:auto;padding:.5rem}table{display:block;overflow-x:auto}}
+.tile.off{opacity:.5;border-style:dashed;cursor:not-allowed}.tile.off::before{background:var(--line);box-shadow:none}.tile.off b{font-size:1rem;color:var(--ink)}
+a.tile{color:inherit;text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s}a.tile:hover{transform:translateY(-4px);border-color:var(--violet);box-shadow:0 0 24px -6px var(--violet)}

@@ -9,15 +9,15 @@ devices at once.
 | Page | For | What it does |
 |---|---|---|
 | `index.html` | everyone | Shop: categories, products, cart, order. Under-construction gate (admins always see the site). |
-| `plans.html` | everyone | Plan cards (monthly / yearly). Choosing a plan places an order for an admin to confirm. |
-| `account.html` | customers | Current plan and limits, device counts, purchased products, orders. |
+| `plans.html?g=<type>` | customers with a registered device of that type | That device type's plan cards (monthly / yearly). Choosing a plan places an order for an admin to confirm. Not linked from the public site. |
+| `account.html` | customers | One tile per device type: a registered one opens its plans; otherwise a disabled tile says "Registration pending". Also purchased products and orders. |
 | `admin.html` | TARNIP staff | Super-admin console (below). |
 
 ## Super-admin console (`admin.html`)
 - **Overview:** accounts, paying subscribers, orders waiting, confirmed revenue, live campaigns, alerts, devices registered / online per product.
-- **Customers:** search by e-mail, plan and device counts; change a customer's plan, status and end date.
+- **Customers:** search by e-mail, plan per device type and device counts; change a customer's plan, status and end date for a device type.
 - **Orders:** confirm paid (grants products, starts or extends the plan) or cancel.
-- **Plans:** prices and features for the website plus the LoRa tracker limits, saved together.
+- **Plans:** grouped by device type (LoRa Tracker, WaterController; new types are rows in `plan_groups`). Prices and features, plus the LoRa tracker limits for LoRa plans.
 - **Announcements & ads:** campaigns (home card, banner, pop-up, push) with product / country targeting, frequency caps and statistics; send a live push campaign.
 - **Ad slots:** Google AdMob unit IDs per placement, on/off.
 - **Devices:** LoRa support lookup by ID (logged with a reason), factory batches made in the browser (same format as `tools/factory_batch.py` in LoRaTracker), firmware release on/off, locked IDs, LoRa settings.
@@ -33,6 +33,7 @@ not by the page. Prices are taken from the database when an order is placed.
 Migrations in `supabase/migrations/` (already applied to the IOT project):
 - `20261203100000_website.sql`: site settings, shop tables, `plans`, orders, audit log, admin functions.
 - `20261203110000_website_admin_devices.sql`: admin read access to factory IDs, firmware and locked IDs; firmware switch.
+- `20261203120000_plans_per_device_type.sql`: plans belong to a device type (`plan_groups`); one subscription per customer per type; a customer can read and order a type's plans only if they own a registered device of that type (`private.owns_group`).
 
 Tables shared with the app (`subscriptions`, `campaigns`, `ad_slots`, `devices`, `lora_*`, `app_admins`) come from the
 IOT-Waterlevel and LoRaTracker repos.

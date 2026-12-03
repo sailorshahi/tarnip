@@ -54,7 +54,7 @@ function authBox(el, onDone, title = "Sign in to TARNIP") {
 // Header shared by the customer pages.
 function header(u, active, extra = "") {
   const l = (h, t, k) => `<a href="${h}"${active === k ? ' aria-current="page"' : ""}>${t}</a>`;
-  return `<header><a class="logo" href="./">TARNIP</a><nav>${l("./", "Shop", "shop")}${l("plans.html", "Plans", "plans")}${l("account.html", u ? "My account" : "Sign in", "account")}${u?.is_admin ? l("admin.html", "Admin", "admin") : ""}</nav>${extra}</header>`;
+  return `<header><a class="logo" href="./">TARNIP</a><nav>${l("./", "Shop", "shop")}${l("account.html", u ? "My account" : "Sign in", "account")}${u?.is_admin ? l("admin.html", "Admin", "admin") : ""}</nav>${extra}</header>`;
 }
 
 // Generated SVG pictures, themed through CSS variables. Picks art from product text; image_url overrides it.

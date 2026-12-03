@@ -30,12 +30,13 @@ const views = {
 
   async customers(m) {
     S.q = S.q || "";
-    const [rows, plans] = await Promise.all([run(sb.rpc("admin_customers", { p_search: S.q, p_limit: 200 })), sb.from("plans").select("plan,name").order("sort").then(r => r.data || [])]);
-    if (!rows) return; S.plans = plans; S.cust = rows;
+    const [rows, plans, groups] = await Promise.all([run(sb.rpc("admin_customers", { p_search: S.q, p_limit: 200 })),
+      sb.from("plans").select("plan,name,grp").order("sort").then(r => r.data || []), sb.from("plan_groups").select("*").order("sort").then(r => r.data || [])]);
+    if (!rows) return; S.plans = plans; S.groups = groups; S.cust = rows;
     m.innerHTML = `<h1>Customers</h1><form id="sf" class="inline"><input name="q" placeholder="Search by e-mail" value="${esc(S.q)}" aria-label="Search by e-mail"><button>Search</button></form>
-      <p><small>E-mail and plan are shown for billing and support. Device names and locations are not shown here.</small></p>
-      <table><tr><th>Customer</th><th>Plan</th><th>Devices</th><th>Orders</th><th></th></tr>${rows.map((c, i) => `<tr><td>${esc(c.email)}<br><small>Joined ${day(c.joined)} · last seen ${day(c.last_sign_in)}</small></td>
-        <td>${pill(c.plan, c.plan === "free" ? "" : "ok")}${c.status && c.status !== "active" ? " " + pill(c.status, "warn") : ""}${c.period_end ? `<br><small>until ${day(c.period_end)}</small>` : ""}</td>
+      <p><small>E-mail and plans are shown for billing and support. Device names and locations are not shown here.</small></p>
+      <table><tr><th>Customer</th><th>Plans</th><th>Devices</th><th>Orders</th><th></th></tr>${rows.map((c, i) => `<tr><td>${esc(c.email)}<br><small>Joined ${day(c.joined)} · last seen ${day(c.last_sign_in)}</small></td>
+        <td>${groups.map(g => { const s = c.subs[g.grp]; return `<div><small>${esc(g.name)}:</small> ${s ? pill(planName(s.plan), "ok") + (s.status !== "active" ? " " + pill(s.status, "warn") : "") + (s.period_end ? ` <small>until ${day(s.period_end)}</small>` : "") : pill("free")}</div>`; }).join("")}</td>
         <td>${Object.entries(c.devices).map(([p, n]) => `${esc(productName(p))}: ${n}`).join("<br>") || "—"}</td><td>${c.orders}</td>
         <td><button class="alt" onclick="editSub(${i})">Change plan</button></td></tr>`).join("") || `<tr><td colspan="5">No customers found.</td></tr>`}</table><div id="ed"></div>`;
     $("#sf").onsubmit = e => { e.preventDefault(); S.q = e.target.q.value.trim(); draw(); };
@@ -56,13 +57,13 @@ const views = {
   },
 
   async plans(m) {
-    const [plans, limits] = await Promise.all([run(sb.from("plans").select("*").order("sort")), run(sb.from("lora_plan_limits").select("*"))]); if (!plans) return;
-    S.planRows = plans.map(p => ({ ...p, ...(limits || []).find(l => l.plan === p.plan) }));
-    m.innerHTML = `<h1>Plans</h1><p>Prices show on the website; limits apply in the app at once. Customers whose plan lapses keep working within the free limits after a grace period (set under Devices).</p>
-      <table><tr><th>Plan</th><th>Monthly</th><th>Yearly</th><th>Trackers</th><th>Members</th><th>History</th><th>Shown</th><th></th></tr>${S.planRows.map((p, i) => `<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.plan)}</small></td><td>${money(p.price_month)}</td><td>${money(p.price_year)}</td>
-        <td>${p.max_children ?? "—"}</td><td>${p.max_members ?? "—"}</td><td>${p.history_days ? p.history_days + " d" : "—"}</td><td>${p.public ? "Yes" : "Hidden"}</td>
-        <td><div class="row"><button class="alt" onclick="editPlan(${i})">Edit</button>${p.plan !== "free" ? `<button class="alt" onclick="delPlan('${esc(p.plan)}')">Delete</button>` : ""}</div></td></tr>`).join("")}</table>
-      <p><button onclick="editPlan(-1)">Add plan</button></p><div id="ed"></div>`;
+    const [plans, limits, groups] = await Promise.all([run(sb.from("plans").select("*").order("sort")), run(sb.from("lora_plan_limits").select("*")), run(sb.from("plan_groups").select("*").order("sort"))]); if (!plans) return;
+    S.groups = groups || []; S.planRows = plans.map(p => ({ ...p, ...(limits || []).find(l => l.plan === p.plan) }));
+    m.innerHTML = `<h1>Plans</h1><p>Plans belong to a device type. Customers only see a type's plans after registering such a device; on their account page the type shows as "Registration pending" until then. Limits apply in the app at once.</p>
+      ${S.groups.map(g => { const rows = S.planRows.map((p, i) => [p, i]).filter(([p]) => p.grp === g.grp);
+        return `<h2>${esc(g.name)}</h2><table><tr><th>Plan</th><th>Monthly</th><th>Yearly</th>${g.grp === "lora" ? "<th>Trackers</th><th>Members</th><th>History</th>" : ""}<th>Shown</th><th></th></tr>${rows.map(([p, i]) => `<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.plan)}</small></td><td>${money(p.price_month)}</td><td>${money(p.price_year)}</td>
+        ${g.grp === "lora" ? `<td>${p.max_children ?? "—"}</td><td>${p.max_members ?? "—"}</td><td>${p.history_days ? p.history_days + " d" : "—"}</td>` : ""}<td>${p.public ? "Yes" : "Hidden"}</td>
+        <td><div class="row"><button class="alt" onclick="editPlan(${i})">Edit</button>${p.plan !== "free" ? `<button class="alt" onclick="delPlan('${esc(p.plan)}')">Delete</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="7">No plans yet.</td></tr>`}</table><p><button onclick="editPlan(-1,'${esc(g.grp)}')">Add ${esc(g.name)} plan</button></p>`; }).join("")}<div id="ed"></div>`;
   },
 
   async campaigns(m) {
@@ -153,31 +154,36 @@ const views = {
 };
 
 // ---------- actions ----------
+const planName = k => S.plans?.find(p => p.plan === k)?.name || k;
 function editSub(i) {
-  const c = S.cust[i], until = c.period_end || new Date(Date.now() + 365 * 864e5).toISOString();
-  $("#ed").innerHTML = `<form id="sf2" class="card pad"><h3>Plan for ${esc(c.email)}</h3><label>Plan ${sel("plan", S.plans.map(p => [p.plan, p.name]), c.plan)}</label>
-    <label>Status ${sel("status", [["active", "Active"], ["trialing", "Trial"], ["past_due", "Payment due"], ["canceled", "Cancelled"]], c.status || "active")}</label>
-    <label>Until<input name="until" type="date" value="${until.slice(0, 10)}"></label><p><small>Choosing Free removes their subscription. Limits apply in the app straight away.</small></p><div class="row"><button>Save plan</button><button type="button" class="alt" onclick="$('#ed').innerHTML=''">Close</button></div></form>`;
-  $("#sf2").scrollIntoView({ behavior: "smooth" });
+  const c = S.cust[i], g0 = S.groups[0]?.grp, def = grp => c.subs[grp];
+  $("#ed").innerHTML = `<form id="sf2" class="card pad"><h3>Plan for ${esc(c.email)}</h3><label>Device type ${sel("grp", S.groups.map(g => [g.grp, g.name]), g0)}</label>
+    <div id="sfx"></div><p><small>Choosing "Free" removes their subscription for that device type. Limits apply in the app straight away.</small></p><div class="row"><button>Save plan</button><button type="button" class="alt" onclick="$('#ed').innerHTML=''">Close</button></div></form>`;
+  const fill = () => { const grp = $("#sf2").grp.value, s = def(grp), until = s?.period_end || new Date(Date.now() + 365 * 864e5).toISOString();
+    $("#sfx").innerHTML = `<label>Plan ${sel("plan", [["", "Free"], ...S.plans.filter(p => p.grp === grp && p.plan !== "free").map(p => [p.plan, p.name])], s?.plan || "")}</label>
+      <label>Status ${sel("status", [["active", "Active"], ["trialing", "Trial"], ["past_due", "Payment due"], ["canceled", "Cancelled"]], s?.status || "active")}</label><label>Until<input name="until" type="date" value="${until.slice(0, 10)}"></label>`; };
+  fill(); $("#sf2").grp.onchange = fill; $("#sf2").scrollIntoView({ behavior: "smooth" });
   $("#sf2").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
-    if (await run(sb.rpc("admin_set_subscription", { p_user: c.user_id, p_plan: v.plan, p_status: v.status, p_period_end: v.until ? new Date(v.until + "T23:59:59").toISOString() : null }))) { toast("Plan saved"); draw(); } };
+    if (await run(sb.rpc("admin_set_subscription", { p_user: c.user_id, p_grp: v.grp, p_plan: v.plan, p_status: v.status, p_period_end: v.until ? new Date(v.until + "T23:59:59").toISOString() : null }))) { toast("Plan saved"); draw(); } };
 }
 async function decide(id, ok) {
   if (!confirm(ok ? `Confirm order #${id} as paid? The customer gets the products and plan at once.` : `Cancel order #${id}?`)) return;
   if (await run(sb.rpc("admin_decide_order", { p_order: id, p_approve: ok }))) { toast(ok ? "Order confirmed" : "Order cancelled"); draw(); }
 }
-function editPlan(i) {
-  const p = i >= 0 ? S.planRows[i] : { plan: "", name: "", tagline: "", price_month: 0, price_year: 0, features: [], sort: S.planRows.length, public: true, max_children: 2, max_members: 1, history_days: 1 };
-  $("#ed").innerHTML = `<form id="pf" class="card pad"><h3>${i >= 0 ? "Edit " + esc(p.name) : "New plan"}</h3>
+function editPlan(i, grp) {
+  const p = i >= 0 ? S.planRows[i] : { plan: "", grp, name: "", tagline: "", price_month: 0, price_year: 0, features: [], sort: S.planRows.length, public: true, max_children: 2, max_members: 1, history_days: 1 };
+  const g = S.groups.find(x => x.grp === p.grp), lora = p.grp === "lora";
+  $("#ed").innerHTML = `<form id="pf" class="card pad"><h3>${i >= 0 ? "Edit " + esc(p.name) : "New " + esc(g.name) + " plan"}</h3><input type="hidden" name="grp" value="${esc(p.grp)}">
     <label>Key (fixed once saved)<input name="plan" required pattern="[a-z0-9_-]{1,32}" value="${esc(p.plan)}" ${i >= 0 ? "readonly" : ""}></label><label>Name<input name="name" required maxlength="40" value="${esc(p.name)}"></label>
-    <label>Tagline<input name="tagline" maxlength="120" value="${esc(p.tagline)}"></label><div class="row2"><label>Monthly (₹)<input name="price_month" type="number" min="0" step="1" value="${p.price_month}"></label><label>Yearly (₹)<input name="price_year" type="number" min="0" step="1" value="${p.price_year}"></label></div>
+    <label>Tagline<input name="tagline" maxlength="120" value="${esc(p.tagline)}"></label><div class="row2"><label>Monthly (₹, 0 for a free tier)<input name="price_month" type="number" min="0" step="1" value="${p.price_month}"></label><label>Yearly (₹)<input name="price_year" type="number" min="0" step="1" value="${p.price_year}"></label></div>
     <label>Features, one per line<textarea name="features" rows="5">${esc(p.features.join("\n"))}</textarea></label>
-    <h3>LoRa tracker limits</h3><div class="row2"><label>Trackers<input name="max_children" type="number" min="0" max="1000" value="${p.max_children ?? 2}"></label><label>Members<input name="max_members" type="number" min="0" max="100" value="${p.max_members ?? 1}"></label><label>History (days)<input name="history_days" type="number" min="1" max="3650" value="${p.history_days ?? 1}"></label></div>
-    <div class="row2"><label>Order<input name="sort" type="number" value="${p.sort}"></label><label><input type="checkbox" name="public" ${p.public ? "checked" : ""} style="width:auto"> Show on the website</label></div>
+    ${lora ? `<h3>LoRa tracker limits</h3><div class="row2"><label>Trackers<input name="max_children" type="number" min="0" max="1000" value="${p.max_children ?? 2}"></label><label>Members<input name="max_members" type="number" min="0" max="100" value="${p.max_members ?? 1}"></label><label>History (days)<input name="history_days" type="number" min="1" max="3650" value="${p.history_days ?? 1}"></label></div>` : `<p><small>Limits for ${esc(g.name)} plans are listed as features for now; the app does not enforce a limit for this device type yet.</small></p>`}
+    <div class="row2"><label>Order<input name="sort" type="number" value="${p.sort}"></label><label><input type="checkbox" name="public" ${p.public ? "checked" : ""} style="width:auto"> Show to owners of this device</label></div>
     <div class="row"><button>Save plan</button><button type="button" class="alt" onclick="$('#ed').innerHTML=''">Close</button></div></form>`;
   $("#pf").scrollIntoView({ behavior: "smooth" });
   $("#pf").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
-    const body = { ...v, public: !!v.public, features: v.features.split("\n"), price_month: +v.price_month, price_year: +v.price_year, sort: +v.sort, max_children: +v.max_children, max_members: +v.max_members, history_days: +v.history_days };
+    const body = { ...v, public: !!v.public, features: v.features.split("\n"), price_month: +v.price_month, price_year: +v.price_year, sort: +v.sort };
+    if (lora) { body.max_children = +v.max_children; body.max_members = +v.max_members; body.history_days = +v.history_days; }
     if (await run(sb.rpc("admin_save_plan", { p: body }))) { toast("Plan saved"); draw(); } };
 }
 async function delPlan(p) { if (confirm(`Delete plan ${p}? Hide it instead if anyone might still buy it.`) && await run(sb.rpc("admin_delete_plan", { p_plan: p }))) draw(); }
