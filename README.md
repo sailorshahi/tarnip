@@ -17,7 +17,7 @@ devices at once.
 - **Overview:** accounts, paying subscribers, orders waiting, confirmed revenue, live campaigns, alerts, devices registered / online per product.
 - **Customers:** search by e-mail, plan per device type and device counts; change a customer's plan, status and end date for a device type.
 - **Orders:** confirm paid (grants products, starts or extends the plan) or cancel.
-- **Plans:** grouped by device type (LoRa Tracker, WaterController; new types are rows in `plan_groups`). Prices and features, plus the LoRa tracker limits for LoRa plans.
+- **Plans:** grouped by device type (Sarthi, Jaldhara; new types are rows in `plan_groups`). Prices and features, plus the LoRa tracker limits for LoRa plans.
 - **Announcements & ads:** campaigns (home card, banner, pop-up, push) with product / country targeting, frequency caps and statistics; send a live push campaign.
 - **Ad slots:** Google AdMob unit IDs per placement, on/off.
 - **Devices:** LoRa support lookup by ID (logged with a reason), factory batches made in the browser (same format as `tools/factory_batch.py` in LoRaTracker), firmware release on/off, locked IDs, LoRa settings.
@@ -46,3 +46,12 @@ Admins are rows in `public.app_admins`. Add or remove them on the console's Admi
 - E-mail to the customer when an order is confirmed.
 - Firmware upload from the console (use `tools/fw_release.py`).
 - Image uploads for products (paste an https image URL for now).
+
+## Devices console (Admin → Devices)
+Pick a family (Jaldhara: Hub, Mapak tank node, Shakti pump node, Vistarak extender; or Sarthi: Tag + Setu gateway), then: Support lookup, Factory batches (units / claimed / activated), Firmware, Locked IDs, Settings.
+WaterController tables and functions: `wc_factory_devices`, `wc_firmware`, `wc_device_locks`, `wc_support_log`, `wc_admin_settings`, `admin_wc_*`, `admin_device_batches` (migration 20261203140000).
+Not wired yet on the device/app side for WaterController: factory-code check at registration, firmware offers, automatic ID lock on account deletion, and reading the settings.
+Device names live in `config.js` (`products`) so they can be renamed in one place.
+
+## Product names
+Display names are only labels. Internal IDs stay the same (`watercontroller`, `wc-tank-node`, `wc-pump-node`, `wc-extender`, `lora-tracker`, `lora-gateway`) so devices, orders and subscriptions keep working. Rename in `config.js`, the shop catalogue and `plan_groups.name`.
