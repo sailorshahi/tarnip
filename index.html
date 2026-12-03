@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><title>TARNIP: IoT hardware and software</title>
-<meta name="description" content="TARNIP designs IoT hardware and the app that runs it: water controllers, LoRa trackers, drones and attendance systems.">
+<meta name="description" content="TARNIP designs IoT hardware and the app that runs it: Jaldhara water systems, Sarthi trackers, drones and attendance systems.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script></head><body>
 <div id="app"></div>
 <script src="config.js"></script><script src="shared.js"></script>
@@ -30,7 +30,7 @@ function render() {
   let body;
   if (p) { document.title = p.name + " | TARNIP"; body = `<div class="big">${pic(p)}</div><h1>${esc(p.name)}</h1><p>${esc(p.summary)}</p><div class="page">${safeHtml(p.page_html)}</div><p class="price">${priceOf(p)}</p><div class="row"><button onclick="add(${p.id})">Add to cart</button></div>`; }
   else if (c) body = `<h1>${esc(c.name)}</h1><div class="grid">${prods.filter(x => x.category_id === c.id).map(card).join("") || "<p>Products for this category are coming soon.</p>"}</div>`;
-  else body = `<section class="hero"><div class="blob b1"></div><div class="blob b2"></div><div><span class="chip">Custom IoT hardware + software</span><h1>Hardware and software that <em>work together</em></h1><p>Water controllers, LoRa trackers, drones and attendance systems, plus one TARNIP app that runs them all.</p><div class="row"><a class="btn" href="#shop">Browse the shop</a></div></div><div class="heroart">${art("drone")}</div></section><div id="shop"></div>${["hardware", "software"].map(k => `<h2>${k === "hardware" ? "Hardware" : "Software"}</h2><div class="grid">${prods.filter(x => x.kind === k).map(card).join("") || "<p>Coming soon.</p>"}</div>`).join("")}`;
+  else body = `<section class="hero"><div class="blob b1"></div><div class="blob b2"></div><div><span class="chip">Custom IoT hardware + software</span><h1>Hardware and software that <em>work together</em></h1><p>Jaldhara water systems, Sarthi trackers, drones and attendance systems, plus one TARNIP app that runs them all.</p><div class="row"><a class="btn" href="#shop">Browse the shop</a></div></div><div class="heroart">${art("drone")}</div></section><div id="shop"></div>${["hardware", "software"].map(k => `<h2>${k === "hardware" ? "Hardware" : "Software"}</h2><div class="grid">${prods.filter(x => x.kind === k).map(card).join("") || "<p>Coming soon.</p>"}</div>`).join("")}`;
   $("#app").innerHTML = shell(body, window.preview ? "Preview: visitors currently see the under-construction page." : "");
 }
 (async () => {
