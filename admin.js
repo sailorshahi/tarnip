@@ -158,7 +158,7 @@ function editPlan(i, grp) {
     <label>Key (fixed once saved)<input name="plan" required pattern="[a-z0-9_-]{1,32}" value="${esc(p.plan)}" ${i >= 0 ? "readonly" : ""}></label><label>Name<input name="name" required maxlength="40" value="${esc(p.name)}"></label>
     <label>Tagline<input name="tagline" maxlength="120" value="${esc(p.tagline)}"></label><div class="row2"><label>Monthly (₹, 0 for a free tier)<input name="price_month" type="number" min="0" step="1" value="${p.price_month}"></label><label>Yearly (₹)<input name="price_year" type="number" min="0" step="1" value="${p.price_year}"></label></div>
     <label>Features, one per line<textarea name="features" rows="5">${esc(p.features.join("\n"))}</textarea></label>
-    ${lora ? `<h3>LoRa tracker limits</h3><div class="row2"><label>Trackers<input name="max_children" type="number" min="0" max="1000" value="${p.max_children ?? 2}"></label><label>Members<input name="max_members" type="number" min="0" max="100" value="${p.max_members ?? 1}"></label><label>History (days)<input name="history_days" type="number" min="1" max="3650" value="${p.history_days ?? 1}"></label></div>` : `<p><small>Limits for ${esc(g.name)} plans are listed as features for now; the app does not enforce a limit for this device type yet.</small></p>`}
+    ${lora ? `<h3>Sarthi Tag limits</h3><div class="row2"><label>Trackers<input name="max_children" type="number" min="0" max="1000" value="${p.max_children ?? 2}"></label><label>Members<input name="max_members" type="number" min="0" max="100" value="${p.max_members ?? 1}"></label><label>History (days)<input name="history_days" type="number" min="1" max="3650" value="${p.history_days ?? 1}"></label></div>` : `<p><small>Limits for ${esc(g.name)} plans are listed as features for now; the app does not enforce a limit for this device type yet.</small></p>`}
     <div class="row2"><label>Order<input name="sort" type="number" value="${p.sort}"></label><label><input type="checkbox" name="public" ${p.public ? "checked" : ""} style="width:auto"> Show to owners of this device</label></div>
     <div class="row"><button>Save plan</button><button type="button" class="alt" onclick="$('#ed').innerHTML=''">Close</button></div></form>`;
   $("#pf").scrollIntoView({ behavior: "smooth" });
@@ -221,9 +221,9 @@ function editProd(i) {
 
 // ---------- devices: one set of tools per device family ----------
 const FAMILIES = {
-  wc: { title: "WaterController (monitor + nodes)", about: "The WaterController monitor and its tank and pump nodes.", products: ["watercontroller", "wc-tank-node", "wc-pump-node"], qr: "WC1",
+  wc: { title: "Jaldhara (hub + nodes)", about: "The Jaldhara water system: Hub, Mapak (tank node), Shakti (pump node) and Vistarak (extender).", products: ["watercontroller", "wc-tank-node", "wc-pump-node", "wc-extender"], qr: "WC1",
     lookup: "admin_wc_support_lookup", register: "admin_wc_register_batch", fwTable: "wc_firmware", fwRpc: "admin_wc_set_firmware_active", lockTable: "wc_device_locks", unlockRpc: "admin_wc_unlock", settings: "wc_admin_settings", batches: "wc" },
-  lora: { title: "LoRa tracker + gateway", about: "LoRa child trackers and the parent gateway.", products: ["lora-tracker", "lora-gateway"], qr: "LT1",
+  lora: { title: "Sarthi (tag + gateway)", about: "Sarthi Tag trackers and the Sarthi Setu gateway.", products: ["lora-tracker", "lora-gateway"], qr: "LT1",
     lookup: "lora_support_lookup", register: "lora_admin_register_batch", fwTable: "lora_firmware", fwRpc: "admin_set_firmware_active", lockTable: "lora_device_locks", unlockRpc: "lora_admin_unlock", settings: "lora_admin_settings", batches: "lora" }
 };
 function devPick(k) { S.fam = k; S.tab = "lookup"; draw(); }
@@ -261,7 +261,7 @@ const DEV = {
     const cfg = await run(sb.from(F.settings).select("*").maybeSingle());
     if (!cfg) return { html: "<p>No settings found.</p>" };
     const lora = F.batches === "lora";
-    return { html: `<h2>${lora ? "LoRa" : "WaterController"} settings</h2><form id="ls">
+    return { html: `<h2>${lora ? "Sarthi" : "Jaldhara"} settings</h2><form id="ls">
       ${lora ? `<label>Relayed position shared with owners ${sel("gateway_position", [["coarse", "Coarse (area only)"], ["precise", "Precise"]], cfg.gateway_position)}</label>
         <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>`
         : `<label>Nodes report every (minutes)<input name="node_report_minutes" type="number" min="1" max="120" value="${cfg.node_report_minutes}"></label>
