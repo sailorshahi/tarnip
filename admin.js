@@ -91,32 +91,13 @@ const views = {
   },
 
   async devices(m) {
-    const [fac, fw, locks, cfg] = await Promise.all([run(sb.from("lora_factory_devices").select("batch,product,registered_at,first_claimed_at").limit(20000)),
-      run(sb.from("lora_firmware").select("id,product,version,size_bytes,active,signature,notes,created_at").order("created_at", { ascending: false })),
-      run(sb.from("lora_device_locks").select("*").order("locked_at", { ascending: false })), run(sb.from("lora_admin_settings").select("*").maybeSingle())]);
-    const batches = {}; (fac || []).forEach(f => { const b = batches[f.batch] ||= { product: f.product, n: 0, claimed: 0, at: f.registered_at }; b.n++; if (f.first_claimed_at) b.claimed++; });
-    m.innerHTML = `<h1>Devices</h1>
-      <h2>Support lookup</h2><p>Look up one LoRa device by its 8-character ID. Shows the device's name, status and last position only, never who owns it. Every lookup is logged with your reason.</p>
-      <form id="lk" class="inline"><input name="id" placeholder="Device ID, e.g. 1a2b3c4d" pattern="[0-9a-fA-F]{8}" required aria-label="Device ID"><input name="reason" placeholder="Reason (ticket number, what the customer asked)" minlength="5" required aria-label="Reason"><button>Look up</button></form><div id="lkr"></div>
-      <h2>Factory batches</h2><p>Only IDs made here can be added to an account. A new batch is generated in this browser: the pairing codes are downloaded to your computer and only their hashes go to the cloud. Keep the label file in the factory.</p>
-      <table><tr><th>Batch</th><th>Product</th><th>Units</th><th>Claimed</th><th>Made</th></tr>${Object.entries(batches).sort((a, b) => b[1].at.localeCompare(a[1].at)).map(([k, b]) => `<tr><td>${esc(k)}</td><td>${esc(productName(b.product))}</td><td>${b.n}</td><td>${b.claimed}</td><td>${day(b.at)}</td></tr>`).join("") || `<tr><td colspan="5">No batches yet.</td></tr>`}</table>
-      <form id="fb" class="inline"><select name="product" aria-label="Product"><option value="lora-tracker">LoRa tracker</option><option value="lora-gateway">LoRa gateway</option></select><input name="count" type="number" min="1" max="2000" value="50" aria-label="Units" style="max-width:7rem"><input name="batch" placeholder="Batch name, e.g. T-2026-12-A" pattern="[A-Za-z0-9_-]{3,40}" required aria-label="Batch name"><button>Make batch</button></form><div id="fbr"></div>
-      <h2>Firmware releases</h2><p>Releases are signed and uploaded with <code>tools/fw_release.py</code> in the LoRaTracker repo. One release per product can be active; devices offer it to owners (trackers install above the battery level set in the app).</p>
-      <table><tr><th>Product</th><th>Version</th><th>Size</th><th>Signed</th><th>Added</th><th></th></tr>${(fw || []).map(f => `<tr><td>${esc(productName(f.product))}</td><td>${esc(f.version)}${f.notes ? `<br><small>${esc(f.notes)}</small>` : ""}</td><td>${Math.round(f.size_bytes / 1024)} KB</td><td>${f.signature ? "Yes" : pill("No", "bad")}</td><td>${day(f.created_at)}</td>
-        <td>${f.active ? `${pill("Active", "ok")} <button class="alt" onclick="fwSet(${f.id},false)">Turn off</button>` : `<button class="alt" onclick="fwSet(${f.id},true)" ${f.signature ? "" : "disabled"}>Make active</button>`}</td></tr>`).join("") || `<tr><td colspan="6">No releases yet.</td></tr>`}</table>
-      <h2>Locked IDs</h2><p>Devices whose owner deleted their account. They can't be added again until unlocked.</p>
-      <table>${(locks || []).map(l => `<tr><td>${esc(l.device_id)}</td><td>${esc(productName(l.product))}</td><td>${day(l.locked_at)}</td><td>${esc(l.reason)}</td><td><button class="alt" onclick="unlock('${esc(l.device_id)}')">Unlock</button></td></tr>`).join("") || "<tr><td>None.</td></tr>"}</table>
-      ${cfg ? `<h2>LoRa settings</h2><form id="ls"><label>Relayed position shared with owners ${sel("gateway_position", [["coarse", "Coarse (area only)"], ["precise", "Precise"]], cfg.gateway_position)}</label>
-        <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>
-        <label>Grace days after a plan lapses<input name="grace_days" type="number" min="0" max="60" value="${cfg.grace_days}"></label>
-        <label><input type="checkbox" name="require_factory_register" ${cfg.require_factory_register ? "checked" : ""} style="width:auto"> Only accept factory-registered IDs</label><button>Save settings</button></form>` : ""}`;
-    $("#lk").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
-      const r = await run(sb.rpc("lora_support_lookup", { p_device: v.id.toLowerCase(), p_reason: v.reason })); if (!r) return;
-      $("#lkr").innerHTML = r.length ? `<table>${r.map(d => `<tr><td>${esc(productName(d.product))}</td><td>${esc(d.name || "—")}</td><td>${d.locked ? pill("Locked", "bad") : esc(d.mode || "")} ${d.battery != null ? d.battery + "% battery" : ""}</td>
-        <td>Last heard ${when(d.last_heard || d.last_seen_gateway)}</td><td>${d.last_lat != null ? `<a href="https://www.openstreetmap.org/?mlat=${d.last_lat}&mlon=${d.last_lon}#map=16/${d.last_lat}/${d.last_lon}" target="_blank" rel="noopener">Last position</a> (${esc(d.last_source || "")})` : "No position"}</td></tr>`).join("")}</table>` : "<p>No LoRa device with that ID.</p>"; };
-    $("#fb").onsubmit = e => { e.preventDefault(); makeBatch(fd(e.target)); };
-    if (cfg) $("#ls").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
-      if (await run(sb.from("lora_admin_settings").update({ gateway_position: v.gateway_position, coarse_grid_m: +v.coarse_grid_m, grace_days: +v.grace_days, require_factory_register: !!v.require_factory_register, updated_at: new Date().toISOString() }).eq("id", true))) toast("Saved"); };
+    S.fam ||= "wc"; S.tab ||= "lookup";
+    const F = FAMILIES[S.fam], tabs = [["lookup", "Support lookup"], ["batches", "Factory batches"], ["firmware", "Firmware"], ["locks", "Locked IDs"], ["settings", "Settings"]];
+    const head = `<h1>Devices</h1><div class="tabs" role="tablist" aria-label="Device family">${Object.entries(FAMILIES).map(([k, f]) => `<button class="${k === S.fam ? "on" : ""}" onclick="devPick('${k}')">${esc(f.title)}</button>`).join("")}</div>
+      <p class="muted">${esc(F.about)}</p>
+      <div class="tabs" role="tablist" aria-label="Device tools">${tabs.map(([k, t]) => `<button class="${k === S.tab ? "on" : ""}" onclick="devTab('${k}')">${t}</button>`).join("")}</div>`;
+    const body = await DEV[S.tab](F);
+    m.innerHTML = head + body.html; body.wire?.();
   },
 
   async shop(m) {
@@ -219,8 +200,8 @@ async function sendPush(i) {
   if (error) return toast(error.message, true);
   toast(`Sent to ${data.people} people (${data.devices} phones)`); draw();
 }
-async function fwSet(id, on) { if (confirm(on ? "Make this the active release? Owners will be offered the update." : "Turn this release off?") && await run(sb.rpc("admin_set_firmware_active", { p_id: id, p_active: on }))) draw(); }
-async function unlock(id) { const r = prompt(`Unlock ${id} so it can be added to an account again. Reason:`); if (r && await run(sb.rpc("lora_admin_unlock", { p_device: id, p_reason: r }))) { toast("Unlocked"); draw(); } }
+async function fwSet(rpc, id, on) { if (confirm(on ? "Make this the active release? Owners will be offered the update." : "Turn this release off?") && await run(sb.rpc(rpc, { p_id: id, p_active: on }))) draw(); }
+async function unlock(rpc, id) { const r = prompt(`Unlock ${id} so it can be added to an account again. Reason:`); if (r && await run(sb.rpc(rpc, { p_device: id, p_reason: r }))) { toast("Unlocked"); draw(); } }
 async function rmAdmin(uid, email) { if (confirm(`Remove ${email} as admin?`) && await run(sb.rpc("admin_remove_admin", { p_user: uid }))) draw(); }
 async function delRow(t, id) { if (confirm("Delete this item?") && await run(sb.from(t).delete().eq("id", id))) draw(); }
 function editProd(i) {
@@ -238,19 +219,75 @@ function editProd(i) {
     if (await run(i >= 0 ? sb.from("shop_products").update(row).eq("id", p.id) : sb.from("shop_products").insert(row))) { toast("Saved"); draw(); } };
 }
 
+// ---------- devices: one set of tools per device family ----------
+const FAMILIES = {
+  wc: { title: "WaterController (monitor + nodes)", about: "The WaterController monitor and its tank and pump nodes.", products: ["watercontroller", "wc-tank-node", "wc-pump-node"], qr: "WC1",
+    lookup: "admin_wc_support_lookup", register: "admin_wc_register_batch", fwTable: "wc_firmware", fwRpc: "admin_wc_set_firmware_active", lockTable: "wc_device_locks", unlockRpc: "admin_wc_unlock", settings: "wc_admin_settings", batches: "wc" },
+  lora: { title: "LoRa tracker + gateway", about: "LoRa child trackers and the parent gateway.", products: ["lora-tracker", "lora-gateway"], qr: "LT1",
+    lookup: "lora_support_lookup", register: "lora_admin_register_batch", fwTable: "lora_firmware", fwRpc: "admin_set_firmware_active", lockTable: "lora_device_locks", unlockRpc: "lora_admin_unlock", settings: "lora_admin_settings", batches: "lora" }
+};
+function devPick(k) { S.fam = k; S.tab = "lookup"; draw(); }
+function devTab(k) { S.tab = k; draw(); }
+const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
+const DEV = {
+  async lookup(F) {
+    return { html: `<h2>Support lookup</h2><p>Look up one device by its 8-character ID. Shows type, name, activation and status only, never who owns it. Every lookup is logged with your reason.</p>
+      <form id="lk" class="inline"><input name="id" placeholder="Device ID, e.g. 1a2b3c4d" pattern="[0-9a-fA-F]{8}" required aria-label="Device ID"><input name="reason" placeholder="Reason (ticket number, what the customer asked)" minlength="5" required aria-label="Reason"><button>Look up</button></form><div id="lkr"></div>`,
+      wire() { $("#lk").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
+        const r = await run(sb.rpc(F.lookup, { p_device: v.id.toLowerCase(), p_reason: v.reason })); if (!r) return;
+        $("#lkr").innerHTML = r.length ? `<table>${r.map(d => F.batches === "wc"
+          ? `<tr><td>${esc(productName(d.product))}</td><td>${esc(d.name || "—")}</td><td>${d.locked ? pill("Locked", "bad") : d.activated ? pill("Activated", "ok") : pill("Not activated yet", "warn")}</td><td>${d.batch ? "Batch " + esc(d.batch) : ""}</td><td>${d.fw ? "Firmware " + esc(d.fw) : ""}</td><td>${d.last_report ? (d.online ? pill("Online", "ok") : pill("Offline", "bad")) + " last report " + when(d.last_report) : "Never reported"}</td></tr>`
+          : `<tr><td>${esc(productName(d.product))}</td><td>${esc(d.name || "—")}</td><td>${d.locked ? pill("Locked", "bad") : esc(d.mode || "")} ${d.battery != null ? d.battery + "% battery" : ""}</td><td>Last heard ${when(d.last_heard || d.last_seen_gateway)}</td><td>${d.last_lat != null ? `<a href="https://www.openstreetmap.org/?mlat=${d.last_lat}&mlon=${d.last_lon}#map=16/${d.last_lat}/${d.last_lon}" target="_blank" rel="noopener">Last position</a> (${esc(d.last_source || "")})` : "No position"}</td></tr>`).join("")}</table>` : "<p>No device of this family with that ID.</p>"; }; } };
+  },
+  async batches(F) {
+    const rows = await run(sb.rpc("admin_device_batches", { p_family: F.batches })) || [];
+    return { html: `<h2>Factory batches</h2><p>Only IDs made here can be added to an account. A new batch is generated in this browser: the pairing codes are downloaded to your computer and only their hashes go to the cloud. <b>Claimed</b> = added to an account; <b>Activated</b> = the device has connected and reported at least once.</p>
+      <table><tr><th>Batch</th><th>Product</th><th>Units</th><th>Claimed</th><th>Activated</th><th>Made</th></tr>${rows.map(b => `<tr><td>${esc(b.batch)}</td><td>${esc(productName(b.product))}</td><td>${b.units}</td><td>${b.claimed} (${pct(b.claimed, b.units)})</td><td>${b.activated} (${pct(b.activated, b.units)})</td><td>${day(b.made)}</td></tr>`).join("") || `<tr><td colspan="6">No batches yet.</td></tr>`}</table>
+      <form id="fb" class="inline"><select name="product" aria-label="Product">${F.products.map(p => `<option value="${p}">${esc(productName(p))}</option>`).join("")}</select><input name="count" type="number" min="1" max="2000" value="50" aria-label="Units" style="max-width:7rem"><input name="batch" placeholder="Batch name, e.g. 2026-12-A" pattern="[A-Za-z0-9_-]{3,40}" required aria-label="Batch name"><button>Make batch</button></form><div id="fbr"></div>`,
+      wire() { $("#fb").onsubmit = e => { e.preventDefault(); makeBatch(F, fd(e.target)); }; } };
+  },
+  async firmware(F) {
+    const fw = await run(sb.from(F.fwTable).select("id,product,version,size_bytes,active,signature,notes,created_at").order("created_at", { ascending: false })) || [];
+    return { html: `<h2>Firmware releases</h2><p>Releases are signed and uploaded with the release tool, then switched on here. One release per product can be active; devices offer it to their owners.</p>
+      <table><tr><th>Product</th><th>Version</th><th>Size</th><th>Signed</th><th>Added</th><th></th></tr>${fw.map(f => `<tr><td>${esc(productName(f.product))}</td><td>${esc(f.version)}${f.notes ? `<br><small>${esc(f.notes)}</small>` : ""}</td><td>${Math.round(f.size_bytes / 1024)} KB</td><td>${f.signature ? "Yes" : pill("No", "bad")}</td><td>${day(f.created_at)}</td>
+        <td>${f.active ? `${pill("Active", "ok")} <button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},false)">Turn off</button>` : `<button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},true)" ${f.signature ? "" : "disabled"}>Make active</button>`}</td></tr>`).join("") || `<tr><td colspan="6">No releases yet.</td></tr>`}</table>` };
+  },
+  async locks(F) {
+    const locks = await run(sb.from(F.lockTable).select("*").order("locked_at", { ascending: false })) || [];
+    return { html: `<h2>Locked IDs</h2><p>Devices whose owner deleted their account. They can't be added again until unlocked.</p>
+      <table>${locks.map(l => `<tr><td><code>${esc(l.device_id)}</code></td><td>${esc(productName(l.product))}</td><td>${day(l.locked_at)}</td><td>${esc(l.reason)}</td><td><button class="alt" onclick="unlock('${F.unlockRpc}','${esc(l.device_id)}')">Unlock</button></td></tr>`).join("") || "<tr><td>None.</td></tr>"}</table>` };
+  },
+  async settings(F) {
+    const cfg = await run(sb.from(F.settings).select("*").maybeSingle());
+    if (!cfg) return { html: "<p>No settings found.</p>" };
+    const lora = F.batches === "lora";
+    return { html: `<h2>${lora ? "LoRa" : "WaterController"} settings</h2><form id="ls">
+      ${lora ? `<label>Relayed position shared with owners ${sel("gateway_position", [["coarse", "Coarse (area only)"], ["precise", "Precise"]], cfg.gateway_position)}</label>
+        <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>`
+        : `<label>Nodes report every (minutes)<input name="node_report_minutes" type="number" min="1" max="120" value="${cfg.node_report_minutes}"></label>
+        <label>Show a device as offline after (minutes without a report)<input name="offline_after_minutes" type="number" min="2" max="1440" value="${cfg.offline_after_minutes}"></label>`}
+      <label>Grace days after a plan lapses<input name="grace_days" type="number" min="0" max="60" value="${cfg.grace_days}"></label>
+      <label><input type="checkbox" name="require_factory_register" ${cfg.require_factory_register ? "checked" : ""} style="width:auto"> Only accept factory-registered IDs</label><button>Save settings</button></form>`,
+      wire() { $("#ls").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
+        const row = lora ? { gateway_position: v.gateway_position, coarse_grid_m: +v.coarse_grid_m } : { node_report_minutes: +v.node_report_minutes, offline_after_minutes: +v.offline_after_minutes };
+        Object.assign(row, { grace_days: +v.grace_days, require_factory_register: !!v.require_factory_register, updated_at: new Date().toISOString() });
+        if (await run(sb.from(F.settings).update(row).eq("id", true))) toast("Saved"); }; } };
+  }
+};
+
 // Factory batch, same format as tools/factory_batch.py: 4-byte random ID, 8-byte random code,
-// cloud stores sha256("TARNIP-PC:<id>:<code>"), label QR "TARNIP:LT1:<id>:<code>".
+// cloud stores sha256("TARNIP-PC:<id>:<code>"), label QR "TARNIP:LT1:<id>:<code>" (LoRa) or "TARNIP:WC1:..." (WaterController).
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; a.textContent = name; return a; }
-async function makeBatch(v) {
+async function makeBatch(F, v) {
   const n = +v.count; if (!(n >= 1 && n <= 2000)) return toast("1 to 2000 units per batch", true);
   if (!confirm(`Make ${n} ${productName(v.product)} IDs in batch ${v.batch}? You'll download the label and provisioning files once; they can't be shown again.`)) return;
   const ids = new Set(), rows = [];
   while (rows.length < n) { const id = hex(4); if (ids.has(id) || id === "00000000" || id === "ffffffff") continue; ids.add(id); rows.push({ id, code: hex(8) }); }
   const reg = await Promise.all(rows.map(async r => ({ id: r.id, product: v.product, code_hash: await sha(`TARNIP-PC:${r.id}:${r.code}`) })));
-  const done = await run(sb.rpc("lora_admin_register_batch", { p_batch: v.batch, p_rows: reg })); if (!done) return;
-  const labels = "device_id,product,qr\n" + rows.map(r => `${r.id},${v.product},TARNIP:LT1:${r.id}:${r.code}`).join("\n") + "\n";
+  const done = await run(sb.rpc(F.register, { p_batch: v.batch, p_rows: reg })); if (!done) return;
+  const labels = "device_id,product,qr\n" + rows.map(r => `${r.id},${v.product},TARNIP:${F.qr}:${r.id}:${r.code}`).join("\n") + "\n";
   const prov = rows.map(r => `PROV ${r.id} ${r.code}`).join("\n") + "\n";
   const a1 = download(`${v.batch}-labels.csv`, labels), a2 = download(`${v.batch}-prov.txt`, prov);
   $("#fbr").innerHTML = `<div class="card pad"><p><b>${done} units registered.</b> Download both files now and keep them in the factory only. They won't be shown again.</p><div class="row"></div></div>`;

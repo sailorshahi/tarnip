@@ -46,3 +46,9 @@ Admins are rows in `public.app_admins`. Add or remove them on the console's Admi
 - E-mail to the customer when an order is confirmed.
 - Firmware upload from the console (use `tools/fw_release.py`).
 - Image uploads for products (paste an https image URL for now).
+
+## Devices console (Admin → Devices)
+Pick a family (WaterController monitor + tank/pump nodes, or LoRa tracker + gateway), then: Support lookup, Factory batches (units / claimed / activated), Firmware, Locked IDs, Settings.
+WaterController tables and functions: `wc_factory_devices`, `wc_firmware`, `wc_device_locks`, `wc_support_log`, `wc_admin_settings`, `admin_wc_*`, `admin_device_batches` (migration 20261203140000).
+Not wired yet on the device/app side for WaterController: factory-code check at registration, firmware offers, automatic ID lock on account deletion, and reading the settings.
+Device names live in `config.js` (`products`) so they can be renamed in one place.

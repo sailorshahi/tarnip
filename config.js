@@ -3,5 +3,5 @@
 window.TARNIP = {
   url: "https://vnxietfoxngueixhclqk.supabase.co",
   key: "sb_publishable_TXTkyho5OcoQvK4dcKUw9A_KpRorYS6",
-  products: { "watercontroller": "WaterController", "lora-gateway": "LoRa gateway", "lora-tracker": "LoRa tracker" }
+  products: { "watercontroller": "WaterController", "wc-tank-node": "WaterController tank node", "wc-pump-node": "WaterController pump node", "lora-gateway": "LoRa gateway", "lora-tracker": "LoRa tracker" }
 };
