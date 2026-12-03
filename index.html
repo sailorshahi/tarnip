@@ -1,31 +1,37 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TARNIP</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><title>TARNIP: IoT hardware and software</title>
+<meta name="description" content="TARNIP designs IoT hardware and the app that runs it: water controllers, LoRa trackers, drones and attendance systems.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script></head><body>
 <div id="app"></div>
 <script src="config.js"></script><script src="shared.js"></script>
 <script>
-let cart = JSON.parse(sessionStorage.getItem("cart") || "[]"), user, cats = [], prods = [];
-const save = () => sessionStorage.setItem("cart", JSON.stringify(cart));
-const shell = (body, banner) => `${banner ? `<div class="banner">${banner}</div>` : ""}<header><a class="logo" href="./">TARNIP</a><nav>${cats.map(c => `<a href="?c=${c.slug}">${esc(c.name)}</a>`).join("")}</nav><a href="account.html">${user ? "My products" : "Sign in"}</a>${user?.is_admin ? `<a href="admin.html">Admin</a>` : ""}<button class="alt" onclick="cartView()">Cart (${cart.length})</button></header><main>${body}</main>`;
-const card = p => `<div class="card rv">${pic(p)}<small>${p.kind}</small><h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><span class="price">${p.price > 0 ? money(p.price) : "Price on request"}</span><div class="row"><a class="btn alt" href="?p=${p.slug}">Details</a><button onclick="add(${p.id})">Add to cart</button></div></div>`;
-function add(id) { if (!cart.includes(id)) cart.push(id); save(); render(); }
+let cart = store.get("cart", []), user, cats = [], prods = [];
+const save = () => store.set("cart", cart);
+const count = () => cart.reduce((s, i) => s + i.qty, 0);
+const shell = (body, banner) => `${banner ? `<div class="banner">${banner}</div>` : ""}${header(user, "shop", `<button class="alt" onclick="cartView()">Cart (${count()})</button>`)}<div class="subnav">${cats.map(c => `<a href="?c=${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div><main>${body}</main>`;
+const priceOf = p => p.price > 0 ? money(p.price) : "Price on request";
+const card = p => `<div class="card rv">${pic(p)}<small>${esc(p.kind)}</small><h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><span class="price">${priceOf(p)}</span><div class="row"><a class="btn alt" href="?p=${esc(p.slug)}">Details</a><button onclick="add(${p.id})">Add to cart</button></div></div>`;
+function add(id) { const i = cart.find(x => x.id === id); i ? i.qty++ : cart.push({ id, qty: 1 }); save(); toast("Added to cart"); render(); }
+function setQty(id, q) { cart = cart.map(i => i.id === id ? { ...i, qty: Math.max(0, Math.min(100, q)) } : i).filter(i => i.qty); save(); cartView(); }
 function cartView() {
-  const items = cart.map(id => prods.find(p => p.id === id)).filter(Boolean), t = items.reduce((s, p) => s + Number(p.price), 0);
-  $("main").innerHTML = `<h2>Your cart</h2>${items.length ? `<table>${items.map(p => `<tr><td>${esc(p.name)}</td><td>${money(p.price)}</td><td><button class="alt" onclick="cart=cart.filter(i=>i!=${p.id});save();cartView()">Remove</button></td></tr>`).join("")}<tr><th>Total</th><th>${money(t)}</th><td></td></table><br><button onclick="checkout(${t})">Place order</button><p><small>Payment gateway is not connected yet. Orders are saved as pending and an admin approves them.</small></p>` : "<p>Your cart is empty. Browse a category above.</p>"}<div id="ab"></div>`;
+  const items = cart.map(i => ({ ...i, p: prods.find(p => p.id === i.id) })).filter(i => i.p), t = items.reduce((s, i) => s + i.p.price * i.qty, 0);
+  $("main").innerHTML = `<h1>Your cart</h1>${items.length ? `<table><tr><th>Product</th><th>Qty</th><th>Price</th><th></th></tr>${items.map(i => `<tr><td>${esc(i.p.name)}</td><td><input type="number" min="0" max="100" value="${i.qty}" style="width:5rem" onchange="setQty(${i.id},+this.value)" aria-label="Quantity"></td><td>${priceOf(i.p)}</td><td><button class="alt" onclick="setQty(${i.id},0)">Remove</button></td></tr>`).join("")}<tr><th>Total</th><td></td><th>${money(t)}</th><td></td></tr></table><br><button id="po" onclick="checkout()">Place order</button><p><small>Online payment is coming soon. Your order is saved and our team confirms it with you before anything is charged.</small></p>` : "<p>Your cart is empty. Browse a category above.</p>"}<div id="ab"></div>`;
 }
-async function checkout(t) {
-  if (!user) return authBox($("#ab"), () => location.reload());
-  const { data: o, error } = await sb.from("orders").insert({ user_id: user.id, total: t }).select().single();
-  if (error) return alert(error.message);
-  await sb.from("order_items").insert(cart.map(id => ({ order_id: o.id, product_id: id, price: prods.find(p => p.id === id).price })));
-  cart = []; save(); $("main").innerHTML = `<h2>Order #${o.id} placed</h2><p>We will confirm it soon. Once approved, your products appear under <a href="account.html">My products</a>.</p>`;
+async function checkout() {
+  if (!user) return authBox($("#ab"), () => location.reload(), "Sign in to place your order");
+  $("#po").disabled = true;
+  const id = await run(sb.rpc("place_order", { p_items: cart.map(i => ({ product_id: i.id, qty: i.qty })) }));
+  if (!id) return $("#po").disabled = false;
+  cart = []; save();
+  $("main").innerHTML = `<h1>Order #${id} placed</h1><p>We'll contact you to confirm it. Once confirmed, your products appear under <a href="account.html">My account</a>.</p>`;
 }
 function render() {
   const q = new URLSearchParams(location.search), c = cats.find(x => x.slug === q.get("c")), p = prods.find(x => x.slug === q.get("p"));
   let body;
-  if (p) body = `<div class="big">${pic(p)}</div><h1>${esc(p.name)}</h1><p>${esc(p.summary)}</p><div>${p.page_html || ""}</div><p class="price">${p.price > 0 ? money(p.price) : "Price on request"}</p><button onclick="add(${p.id})">Add to cart</button>`;
+  if (p) { document.title = p.name + " | TARNIP"; body = `<div class="big">${pic(p)}</div><h1>${esc(p.name)}</h1><p>${esc(p.summary)}</p><div class="page">${safeHtml(p.page_html)}</div><p class="price">${priceOf(p)}</p><div class="row"><button onclick="add(${p.id})">Add to cart</button></div>`; }
   else if (c) body = `<h1>${esc(c.name)}</h1><div class="grid">${prods.filter(x => x.category_id === c.id).map(card).join("") || "<p>Products for this category are coming soon.</p>"}</div>`;
-  else body = `<section class="hero"><div class="blob b1"></div><div class="blob b2"></div><div><span class="chip">Custom IoT hardware + software</span><h1>Hardware and software that <em>work together</em></h1><p>Drones, water management, attendance systems and the apps that run them, designed and built by TARNIP.</p><a class="btn" href="#shop">Browse the shop</a></div><div class="heroart">${art("drone")}</div></section><div id="shop"></div>${["hardware", "software"].map(k => `<h2>${k === "hardware" ? "Hardware" : "Software"}</h2><div class="grid">${prods.filter(x => x.kind === k).map(card).join("") || "<p>Coming soon.</p>"}</div>`).join("")}`;
-  $("#app").innerHTML = shell(body, window.preview ? "Preview mode: visitors currently see the under-construction page." : "");
+  else body = `<section class="hero"><div class="blob b1"></div><div class="blob b2"></div><div><span class="chip">Custom IoT hardware + software</span><h1>Hardware and software that <em>work together</em></h1><p>Water controllers, LoRa trackers, drones and attendance systems, plus one TARNIP app that runs them all.</p><div class="row"><a class="btn" href="#shop">Browse the shop</a></div></div><div class="heroart">${art("drone")}</div></section><div id="shop"></div>${["hardware", "software"].map(k => `<h2>${k === "hardware" ? "Hardware" : "Software"}</h2><div class="grid">${prods.filter(x => x.kind === k).map(card).join("") || "<p>Coming soon.</p>"}</div>`).join("")}`;
+  $("#app").innerHTML = shell(body, window.preview ? "Preview: visitors currently see the under-construction page." : "");
 }
 (async () => {
   user = await me(); const s = await settings();
@@ -33,8 +39,7 @@ function render() {
     $("#app").innerHTML = `<div class="stripe"></div><div class="build">${art("drone")}<h1>TARNIP</h1><p>${esc(s.message || "Under construction.")}</p><p><a href="account.html">Sign in</a></p></div><div class="stripe"></div>`; return;
   }
   window.preview = s.mode !== "live";
-  cats = (await sb.from("categories").select("*").order("sort")).data || [];
-  prods = (await sb.from("products").select("*").eq("active", true).order("id")).data || [];
+  [cats, prods] = await Promise.all([sb.from("shop_categories").select("*").order("sort").then(r => r.data || []), sb.from("shop_products").select("*").eq("active", true).order("id").then(r => r.data || [])]);
   render();
 })();
 </script></body></html>

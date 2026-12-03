@@ -1,32 +1,68 @@
 const sb = supabase.createClient(TARNIP.url, TARNIP.key);
 const $ = (s, r = document) => r.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const money = n => "₹" + Number(n || 0).toLocaleString("en-IN");
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const day = d => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const when = d => d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const productName = p => TARNIP.products[p] || p;
+const store = { get(k, d) { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const safeHtml = h => window.DOMPurify ? DOMPurify.sanitize(h || "") : esc(h);
+
+function toast(msg, bad) {
+  const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.setAttribute("role", bad ? "alert" : "status"); t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.classList.add("out"), 3200); setTimeout(() => t.remove(), 3800);
+}
+// Runs a Supabase call; shows its error and returns null when it fails.
+async function run(p) { const r = await p; if (r.error) { toast(r.error.message, true); return null; } return r.data ?? true; }
+
 async function me() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  const { data } = await sb.from("profiles").select("is_admin").eq("id", user.id).single();
-  return { ...user, is_admin: !!data?.is_admin };
+  const { data } = await sb.from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle();
+  return { ...user, is_admin: !!data };
 }
 async function settings() {
   const { data } = await sb.from("site_settings").select("*");
   return Object.fromEntries((data || []).map(r => [r.key, r.value]));
 }
-function authBox(el, onDone) {
-  el.innerHTML = `<form id="af"><h2>Sign in or create account</h2><label>Email<input name="e" type="email" required></label><label>Password<input name="p" type="password" minlength="6" required></label><div class="row"><button name="in">Sign in</button><button name="up" class="alt" type="button">Create account</button></div><p id="am" role="alert"></p></form>`;
-  const go = async up => {
-    const f = $("#af"), c = { email: f.e.value, password: f.p.value };
-    const { error } = up ? await sb.auth.signUp(c) : await sb.auth.signInWithPassword(c);
-    if (error) $("#am").textContent = error.message; else onDone(up);
+async function signOut() { await sb.auth.signOut(); location.href = "./"; }
+
+// Sign-in by e-mail code, the same way as the TARNIP app (one account for the app and the website).
+function authBox(el, onDone, title = "Sign in to TARNIP") {
+  el.innerHTML = `<div class="auth card"><form id="af"><h2>${esc(title)}</h2><p>Use the e-mail you use in the TARNIP app. We send you a sign-in code; no password needed.</p>
+    <label>E-mail<input name="e" type="email" autocomplete="email" required></label><button>Send code</button><p id="am" role="alert"></p></form>
+    <form id="cf" hidden><h2>Enter your code</h2><p id="cm"></p><label>Code<input name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label>
+    <div class="row"><button>Sign in</button><button type="button" class="alt" id="back">Use another e-mail</button></div><p id="ce" role="alert"></p></form></div>`;
+  const af = $("#af", el), cf = $("#cf", el);
+  af.onsubmit = async e => {
+    e.preventDefault(); const b = $("button", af); b.disabled = true;
+    const { error } = await sb.auth.signInWithOtp({ email: af.e.value.trim() });
+    b.disabled = false;
+    if (error) return $("#am", el).textContent = error.message;
+    af.hidden = true; cf.hidden = false; $("#cm", el).textContent = `We sent a code to ${af.e.value.trim()}. It is valid for a few minutes.`; cf.c.focus();
   };
-  $("#af").onsubmit = e => { e.preventDefault(); go(false); };
-  $("#af [name=up]").onclick = () => go(true);
+  $("#back", el).onclick = () => { cf.hidden = true; af.hidden = false; };
+  cf.onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.verifyOtp({ email: af.e.value.trim(), token: cf.c.value.trim(), type: "email" });
+    if (error) return $("#ce", el).textContent = error.message;
+    onDone();
+  };
 }
+
+// Header shared by the customer pages.
+function header(u, active, extra = "") {
+  const l = (h, t, k) => `<a href="${h}"${active === k ? ' aria-current="page"' : ""}>${t}</a>`;
+  return `<header><a class="logo" href="./">TARNIP</a><nav>${l("./", "Shop", "shop")}${l("account.html", u ? "My account" : "Sign in", "account")}${u?.is_admin ? l("admin.html", "Admin", "admin") : ""}</nav>${extra}</header>`;
+}
+
 // Generated SVG pictures, themed through CSS variables. Picks art from product text; image_url overrides it.
 function art(txt = "", kind = "") {
   const t = (txt + " " + kind).toLowerCase();
   if (/drone|uav|quad/.test(t)) return `<svg class="art" viewBox="0 0 220 150" role="img" aria-label="Drone"><g class="float"><path class="st" d="M72 72L42 42M148 72L178 42M72 82L42 112M148 82L178 112"/><rect class="f1" x="82" y="56" width="56" height="38" rx="14"/><circle class="f2" cx="110" cy="75" r="9"/><path class="st" d="M96 96v10M124 96v10"/>${[[42, 42], [178, 42], [42, 112], [178, 112]].map(([x, y], i) => `<ellipse class="f3 rot" style="animation-delay:-${i * .07}s" cx="${x}" cy="${y}" rx="24" ry="4"/>`).join("")}</g></svg>`;
   if (/aqua|water|tank|pump|leak/.test(t)) return `<svg class="art" viewBox="0 0 220 150" role="img" aria-label="Water tank"><defs><clipPath id="tk"><rect x="65" y="22" width="90" height="108" rx="12"/></clipPath></defs><rect class="f3" x="65" y="22" width="90" height="108" rx="12"/><g clip-path="url(#tk)"><path class="f1 wave" d="M-100 70q25-14 50 0t50 0t50 0t50 0t50 0t50 0V140H-100z"/></g><rect class="no st" x="65" y="22" width="90" height="108" rx="12"/><path class="st" d="M155 40h30v-14M65 118H35"/><circle class="f2 drop" cx="185" cy="40" r="4"/></svg>`;
+  if (/lora|track|gps|gateway/.test(t)) return `<svg class="art" viewBox="0 0 220 150" role="img" aria-label="Tracker"><g class="no st pulse"><circle cx="110" cy="70" r="26"/><circle cx="110" cy="70" r="44"/><circle cx="110" cy="70" r="62"/></g><g class="float"><path class="f1" d="M110 34c-17 0-30 13-30 30 0 22 30 50 30 50s30-28 30-50c0-17-13-30-30-30z"/><circle class="f2" cx="110" cy="64" r="11"/></g></svg>`;
   if (/gate|attend|auth|rfid|bio|access/.test(t)) return `<svg class="art" viewBox="0 0 220 150" role="img" aria-label="Attendance terminal"><g class="float"><rect class="f3" x="72" y="12" width="76" height="126" rx="14"/><rect class="f1" x="83" y="24" width="54" height="36" rx="6"/><path class="st2 tick" d="M97 42l8 8 16-16"/><g class="no st pulse"><circle cx="110" cy="96" r="8"/><circle cx="110" cy="96" r="15"/><circle cx="110" cy="96" r="22"/></g></g></svg>`;
   return `<svg class="art" viewBox="0 0 220 150" role="img" aria-label="Software dashboard"><rect class="f3" x="22" y="18" width="176" height="114" rx="10"/><rect class="f1" x="22" y="18" width="176" height="18" rx="10"/>${[0, 1, 2, 3, 4].map(i => `<rect class="f1 bar" style="animation-delay:${i * .15}s" x="${40 + i * 28}" y="${110 - [30, 52, 38, 66, 48][i]}" width="18" height="${[30, 52, 38, 66, 48][i]}" rx="3"/>`).join("")}<path class="st2 no" d="M40 70l28-14 28 8 28-24 28 14"/></svg>`;
 }
