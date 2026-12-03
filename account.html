@@ -24,8 +24,10 @@ async function load() {
   <div class="tiles">${groups.map(tile).join("")}</div>
   ${devs.length ? `<table><tr><th>Device</th><th>Type</th><th>ID</th><th>Status</th></tr>${devs.map(d => `<tr><td>${esc(d.name)}</td><td>${esc(productName(d.product))}</td><td><code>${esc(d.id)}</code></td><td><span class="pill ${d.confirmed_at ? "ok" : "warn"}">${d.confirmed_at ? "Registered" : "Waiting for device"}</span></td></tr>`).join("")}</table>` : ""}
   <h2>My products</h2><div class="grid">${ents.map(e => e.shop_products).filter(Boolean).map(p => `<div class="card rv">${pic(p)}<small>${esc(p.kind)}</small><h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><div class="row">${p.access_url ? `<a class="btn" href="${esc(p.access_url)}" target="_blank" rel="noopener">Open</a>` : ""}<a class="btn alt" href="./?p=${esc(p.slug)}">Product page</a></div></div>`).join("") || "<p>No products yet. Once an order is confirmed, it shows up here.</p>"}</div>
+  <h2>Security</h2><div id="pw"></div>
   <h2>My orders</h2>${orders.length ? `<table><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th></tr>${orders.map(o => `<tr><td>#${o.id}<br><small>${day(o.created_at)}</small></td><td>${o.shop_order_items.map(i => esc(i.name) + (i.qty > 1 ? " × " + i.qty : "")).join("<br>")}</td><td>${money(o.total)}</td><td><span class="pill ${o.status === "paid" ? "ok" : o.status === "cancelled" ? "bad" : "warn"}">${o.status === "paid" ? "Confirmed" : o.status === "cancelled" ? "Cancelled" : "Waiting"}</span></td></tr>`).join("")}</table>` : "<p>No orders yet.</p>"}
   </main>`;
+  passwordBox($("#pw"));
 }
 load();
 </script></body></html>

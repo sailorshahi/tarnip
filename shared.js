@@ -30,11 +30,24 @@ async function signOut() { await sb.auth.signOut(); location.href = "./"; }
 
 // Sign-in by e-mail code, the same way as the TARNIP app (one account for the app and the website).
 function authBox(el, onDone, title = "Sign in to TARNIP") {
-  el.innerHTML = `<div class="auth card"><form id="af"><h2>${esc(title)}</h2><p>Use the e-mail you use in the TARNIP app. We send you a sign-in code; no password needed.</p>
-    <label>E-mail<input name="e" type="email" autocomplete="email" required></label><button>Send code</button><p id="am" role="alert"></p></form>
-    <form id="cf" hidden><h2>Enter your code</h2><p id="cm"></p><label>Code<input name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label>
+  el.innerHTML = `<div class="auth card"><h2>${esc(title)}</h2><p>Use the e-mail you use in the TARNIP app.</p>
+    <div class="seg" role="tablist"><button type="button" class="on" id="tp">Password</button><button type="button" id="tc">E-mail code</button></div>
+    <form id="pf"><label>E-mail<input name="e" type="email" autocomplete="username" required></label>
+      <label>Password<input name="p" type="password" autocomplete="current-password" required minlength="6"></label>
+      <button>Sign in</button> <p class="muted">No password yet? Sign in with an e-mail code, then set one in My account. Forgot it? Use an e-mail code too.</p><p id="pm" role="alert"></p></form>
+    <form id="af" hidden><label>E-mail<input name="e" type="email" autocomplete="email" required></label><button>Send code</button><p id="am" role="alert"></p></form>
+    <form id="cf" hidden><h3>Enter your code</h3><p id="cm"></p><label>Code<input name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label>
     <div class="row"><button>Sign in</button><button type="button" class="alt" id="back">Use another e-mail</button></div><p id="ce" role="alert"></p></form></div>`;
-  const af = $("#af", el), cf = $("#cf", el);
+  const pf = $("#pf", el), af = $("#af", el), cf = $("#cf", el);
+  const mode = pw => { pf.hidden = !pw; af.hidden = pw; cf.hidden = true; $("#tp", el).classList.toggle("on", pw); $("#tc", el).classList.toggle("on", !pw); };
+  $("#tp", el).onclick = () => mode(true); $("#tc", el).onclick = () => mode(false);
+  pf.onsubmit = async e => {
+    e.preventDefault(); const b = $("button", pf); b.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: pf.e.value.trim(), password: pf.p.value });
+    b.disabled = false;
+    if (error) return $("#pm", el).textContent = error.message === "Invalid login credentials" ? "Wrong e-mail or password." : error.message;
+    onDone();
+  };
   af.onsubmit = async e => {
     e.preventDefault(); const b = $("button", af); b.disabled = true;
     const { error } = await sb.auth.signInWithOtp({ email: af.e.value.trim() });
@@ -42,12 +55,23 @@ function authBox(el, onDone, title = "Sign in to TARNIP") {
     if (error) return $("#am", el).textContent = error.message;
     af.hidden = true; cf.hidden = false; $("#cm", el).textContent = `We sent a code to ${af.e.value.trim()}. It is valid for a few minutes.`; cf.c.focus();
   };
-  $("#back", el).onclick = () => { cf.hidden = true; af.hidden = false; };
+  $("#back", el).onclick = () => mode(false);
   cf.onsubmit = async e => {
     e.preventDefault();
     const { error } = await sb.auth.verifyOtp({ email: af.e.value.trim(), token: cf.c.value.trim(), type: "email" });
     if (error) return $("#ce", el).textContent = error.message;
     onDone();
+  };
+}
+
+// Set or change the password of the signed-in account (works for accounts created by e-mail code).
+function passwordBox(el) {
+  el.innerHTML = `<form id="sp" class="card pad"><h3>Password</h3><p class="muted">Set a password to sign in without waiting for an e-mail code. The TARNIP app keeps working with e-mail codes.</p>
+    <label>New password (min 8 characters)<input name="p" type="password" autocomplete="new-password" minlength="8" required></label><button>Save password</button><p id="spm" role="alert"></p></form>`;
+  $("#sp", el).onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: e.target.p.value });
+    $("#spm", el).textContent = error ? error.message : "Password saved."; if (!error) e.target.reset();
   };
 }
 
