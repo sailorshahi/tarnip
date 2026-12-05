@@ -263,13 +263,19 @@ const DEV = {
     const lora = F.batches === "lora";
     return { html: `<h2>${lora ? "Sarthi" : "Jaldhara"} settings</h2><form id="ls">
       ${lora ? `<label>Relayed position shared with owners ${sel("gateway_position", [["coarse", "Coarse (area only)"], ["precise", "Precise"]], cfg.gateway_position)}</label>
-        <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>`
-        : `<label>Modules report every (minutes, 5 to 45). Each Hub uses this until its owner picks their own in the app.<input name="node_report_minutes" type="number" min="5" max="45" value="${cfg.node_report_minutes}"></label>
-        <label>Show a device as offline after (minutes without a report; also when owners get the offline alert)<input name="offline_after_minutes" type="number" min="2" max="1440" value="${cfg.offline_after_minutes}"></label>`}
+        <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>
+        <h3>Gateway → cloud</h3><p><small>How often each gateway checks in with the cloud. Tracker packets are always sent at once. How often trackers report is the owner's choice, in the app.</small></p>
+        <label>Sync every (seconds, 60 to 3600)<input name="gateway_sync_s" type="number" min="60" max="3600" value="${cfg.gateway_sync_s}"></label>
+        <label>Show a gateway as offline after (minutes without contact; at least twice the sync interval)<input name="gateway_offline_minutes" type="number" min="2" max="1440" value="${cfg.gateway_offline_minutes}"></label>`
+        : `<h3>Hub → cloud</h3><p><small>A change (pump, alert, level) is always sent at once, at most every 5 seconds. How often the modules report to their Hub is the owner's choice, in the app.</small></p>
+        <label>Normal (seconds, 15 to 900)<input name="cloud_report_s" type="number" min="15" max="900" value="${cfg.cloud_report_s}"></label>
+        <label>While the pump runs (seconds, 5 to 120)<input name="cloud_active_s" type="number" min="5" max="120" value="${cfg.cloud_active_s}"></label>
+        <label>Show a device as offline after (minutes without a report; also when owners get the offline alert; at least twice the normal cloud interval)<input name="offline_after_minutes" type="number" min="2" max="1440" value="${cfg.offline_after_minutes}"></label>`}
       <label>Grace days after a plan lapses<input name="grace_days" type="number" min="0" max="60" value="${cfg.grace_days}"></label>
       <label><input type="checkbox" name="require_factory_register" ${cfg.require_factory_register ? "checked" : ""} style="width:auto"> Only accept factory-registered IDs</label><button>Save settings</button></form>`,
       wire() { $("#ls").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
-        const row = lora ? { gateway_position: v.gateway_position, coarse_grid_m: +v.coarse_grid_m } : { node_report_minutes: +v.node_report_minutes, offline_after_minutes: +v.offline_after_minutes };
+        const row = lora ? { gateway_position: v.gateway_position, coarse_grid_m: +v.coarse_grid_m, gateway_sync_s: +v.gateway_sync_s, gateway_offline_minutes: +v.gateway_offline_minutes }
+          : { cloud_report_s: +v.cloud_report_s, cloud_active_s: +v.cloud_active_s, offline_after_minutes: +v.offline_after_minutes };
         Object.assign(row, { grace_days: +v.grace_days, require_factory_register: !!v.require_factory_register, updated_at: new Date().toISOString() });
         if (await run(sb.from(F.settings).update(row).eq("id", true))) toast("Saved"); }; } };
   }
