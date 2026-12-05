@@ -25,7 +25,7 @@ const views = {
       <div class="tile"><small>Factory IDs not yet claimed</small><b>${o.factory_unclaimed}</b><span>LoRa stock</span></div></div>
       <h2>Devices</h2><table><tr><th>Product</th><th>Registered</th><th>Online now</th><th></th></tr>${prods.map(p => { const n = o.devices[p] || 0, on = o.online[p] || 0;
         return `<tr><td>${esc(productName(p))}</td><td>${n}</td><td>${on}</td><td><div class="meter" aria-hidden="true"><i style="width:${n ? Math.round(on / n * 100) : 0}%"></i></div></td></tr>`; }).join("")}</table>
-      <p><small>Online = reported in the last 10 minutes.</small></p>`;
+      <p><small>Online = reported recently: Jaldhara devices within the "offline after" time in Jaldhara settings, others within 10 minutes.</small></p>`;
   },
 
   async customers(m) {
@@ -264,8 +264,8 @@ const DEV = {
     return { html: `<h2>${lora ? "Sarthi" : "Jaldhara"} settings</h2><form id="ls">
       ${lora ? `<label>Relayed position shared with owners ${sel("gateway_position", [["coarse", "Coarse (area only)"], ["precise", "Precise"]], cfg.gateway_position)}</label>
         <label>Coarse grid size (m)<input name="coarse_grid_m" type="number" min="100" max="5000" value="${cfg.coarse_grid_m}"></label>`
-        : `<label>Nodes report every (minutes)<input name="node_report_minutes" type="number" min="1" max="120" value="${cfg.node_report_minutes}"></label>
-        <label>Show a device as offline after (minutes without a report)<input name="offline_after_minutes" type="number" min="2" max="1440" value="${cfg.offline_after_minutes}"></label>`}
+        : `<label>Modules report every (minutes, 5 to 45). Each Hub uses this until its owner picks their own in the app.<input name="node_report_minutes" type="number" min="5" max="45" value="${cfg.node_report_minutes}"></label>
+        <label>Show a device as offline after (minutes without a report; also when owners get the offline alert)<input name="offline_after_minutes" type="number" min="2" max="1440" value="${cfg.offline_after_minutes}"></label>`}
       <label>Grace days after a plan lapses<input name="grace_days" type="number" min="0" max="60" value="${cfg.grace_days}"></label>
       <label><input type="checkbox" name="require_factory_register" ${cfg.require_factory_register ? "checked" : ""} style="width:auto"> Only accept factory-registered IDs</label><button>Save settings</button></form>`,
       wire() { $("#ls").onsubmit = async e => { e.preventDefault(); const v = fd(e.target);
