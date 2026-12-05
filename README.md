@@ -54,4 +54,4 @@ Not wired yet on the device/app side for WaterController: factory-code check at 
 Device names live in `config.js` (`products`) so they can be renamed in one place.
 
 ## Product names
-Display names are only labels. Internal IDs stay the same (`watercontroller`, `wc-tank-node`, `wc-pump-node`, `wc-extender`, `lora-tracker`, `lora-gateway`) so devices, orders and subscriptions keep working. Rename in `config.js`, the shop catalogue and `plan_groups.name`.
+Display names are only labels. Internal IDs stay the same (`jaldhara-hub` (was `watercontroller`; plan group key still `watercontroller`), `wc-tank-node`, `wc-pump-node`, `wc-extender`, `lora-tracker`, `lora-gateway`) so devices, orders and subscriptions keep working. Rename in `config.js`, the shop catalogue and `plan_groups.name`.
