@@ -221,7 +221,7 @@ function editProd(i) {
 
 // ---------- devices: one set of tools per device family ----------
 const FAMILIES = {
-  wc: { title: "Jaldhara (hub + nodes)", about: "The Jaldhara water system: Hub, Mapak (tank node), Shakti (pump node) and Vistarak (extender).", products: ["watercontroller", "wc-tank-node", "wc-pump-node", "wc-extender"], qr: "WC1",
+  wc: { title: "Jaldhara (hub + nodes)", about: "The Jaldhara water system: Hub, Mapak (tank node), Shakti (pump node) and Vistarak (extender).", products: ["jaldhara-hub", "wc-tank-node", "wc-pump-node", "wc-extender"], qr: "WC1",
     lookup: "admin_wc_support_lookup", register: "admin_wc_register_batch", fwTable: "wc_firmware", fwRpc: "admin_wc_set_firmware_active", lockTable: "wc_device_locks", unlockRpc: "admin_wc_unlock", settings: "wc_admin_settings", batches: "wc" },
   lora: { title: "Sarthi (tag + gateway)", about: "Sarthi Tag trackers and the Sarthi Setu gateway.", products: ["lora-tracker", "lora-gateway"], qr: "LT1",
     lookup: "lora_support_lookup", register: "lora_admin_register_batch", fwTable: "lora_firmware", fwRpc: "admin_set_firmware_active", lockTable: "lora_device_locks", unlockRpc: "lora_admin_unlock", settings: "lora_admin_settings", batches: "lora" }
