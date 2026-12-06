@@ -226,7 +226,10 @@ const FAMILIES = {
   lora: { title: "Sarthi (tag + gateway)", about: "Sarthi Tag trackers and the Sarthi Setu gateway.", products: ["lora-tracker", "lora-gateway"], qr: "LT1",
     lookup: "lora_support_lookup", register: "lora_admin_register_batch", fwTable: "lora_firmware", fwRpc: "admin_set_firmware_active", lockTable: "lora_device_locks", unlockRpc: "lora_admin_unlock", settings: "lora_admin_settings", batches: "lora" }
 };
-function devPick(k) { S.fam = k; S.tab = "lookup"; draw(); }
+function devPick(k) { S.fam = k; S.tab = "lookup"; S.fwPage = 0; draw(); }
+function fwProduct(p) { S.fwProduct = p; S.fwPage = 0; draw(); }
+function fwPage(n) { S.fwPage = Math.max(0, n); draw(); }
+function fwSize(n) { S.fwSize = n; S.fwPage = 0; draw(); }
 function devTab(k) { S.tab = k; draw(); }
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
 const DEV = {
@@ -247,10 +250,20 @@ const DEV = {
       wire() { $("#fb").onsubmit = e => { e.preventDefault(); makeBatch(F, fd(e.target)); }; } };
   },
   async firmware(F) {
-    const fw = await run(sb.from(F.fwTable).select("id,product,version,size_bytes,active,signature,notes,created_at").order("created_at", { ascending: false })) || [];
-    return { html: `<h2>Firmware releases</h2><p>Releases are signed and uploaded with the release tool, then switched on here. One release per product can be active; devices offer it to their owners.</p>
-      <table><tr><th>Product</th><th>Version</th><th>Size</th><th>Signed</th><th>Added</th><th></th></tr>${fw.map(f => `<tr><td>${esc(productName(f.product))}</td><td>${esc(f.version)}${f.notes ? `<br><small>${esc(f.notes)}</small>` : ""}</td><td>${Math.round(f.size_bytes / 1024)} KB</td><td>${f.signature ? "Yes" : pill("No", "bad")}</td><td>${day(f.created_at)}</td>
-        <td>${f.active ? `${pill("Active", "ok")} <button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},false)">Turn off</button>` : `<button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},true)" ${f.signature ? "" : "disabled"}>Make active</button>`}</td></tr>`).join("") || `<tr><td colspan="6">No releases yet.</td></tr>`}</table>` };
+    S.fwProduct = F.products.includes(S.fwProduct) ? S.fwProduct : F.products[0];
+    S.fwSize = S.fwSize || 5;
+    const from = (S.fwPage || 0) * S.fwSize;
+    const res = await run(sb.from(F.fwTable).select("id,product,version,size_bytes,active,signature,notes,created_at", { count: "exact" }).eq("product", S.fwProduct).order("created_at", { ascending: false }).range(from, from + S.fwSize - 1), true);
+    const fw = res?.data || [], total = res?.count ?? fw.length, pages = Math.max(1, Math.ceil(total / S.fwSize));
+    if ((S.fwPage || 0) > pages - 1) { S.fwPage = pages - 1; return DEV.firmware(F); }
+    const pg = S.fwPage || 0;
+    return { html: `<h2>Firmware releases</h2><p>Releases are signed and uploaded with the release tool, then switched on here. One release per node type can be active; devices offer it to their owners.</p>
+      <div class="inline"><label for="fwp">Node type</label><select id="fwp" onchange="fwProduct(this.value)">${F.products.map(p => `<option value="${p}" ${p === S.fwProduct ? "selected" : ""}>${esc(productName(p))}</option>`).join("")}</select></div>
+      <table><tr><th>Version</th><th>Size</th><th>Signed</th><th>Added</th><th></th></tr>${fw.map(f => `<tr><td>${esc(f.version)}${f.notes ? `<br><small>${esc(f.notes)}</small>` : ""}</td><td>${Math.round(f.size_bytes / 1024)} KB</td><td>${f.signature ? "Yes" : pill("No", "bad")}</td><td>${day(f.created_at)}</td>
+        <td>${f.active ? `${pill("Active", "ok")} <button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},false)">Turn off</button>` : `<button class="alt" onclick="fwSet('${F.fwRpc}',${f.id},true)" ${f.signature ? "" : "disabled"}>Make active</button>`}</td></tr>`).join("") || `<tr><td colspan="5">No releases for ${esc(productName(S.fwProduct))} yet.</td></tr>`}</table>
+      <nav class="pager" aria-label="Firmware pages"><span class="muted">${total ? `${from + 1}–${from + fw.length} of ${total}` : "0 releases"}</span>
+        <span><button class="alt" onclick="fwPage(${pg - 1})" ${pg <= 0 ? "disabled" : ""}>Previous</button> <span>Page ${pg + 1} of ${pages}</span> <button class="alt" onclick="fwPage(${pg + 1})" ${pg >= pages - 1 ? "disabled" : ""}>Next</button></span>
+        <label class="muted">Per page <select onchange="fwSize(+this.value)">${[5, 10, 20, 50].map(n => `<option ${n === S.fwSize ? "selected" : ""}>${n}</option>`).join("")}</select></label></nav>` };
   },
   async locks(F) {
     const locks = await run(sb.from(F.lockTable).select("*").order("locked_at", { ascending: false })) || [];
