@@ -57,3 +57,4 @@ a.tile{color:inherit;text-decoration:none;transition:border-color .15s,box-shado
 @media(max-width:860px){.admin{grid-template-columns:1fr}#side{position:static;min-height:0;border-right:0;border-bottom:1px solid var(--line);grid-auto-flow:column;overflow-x:auto;padding:.5rem}table{display:block;overflow-x:auto}}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.heroart{order:-1;max-width:340px;margin:auto}}
 table+form,table+p{margin-top:1rem}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem}.pager select{width:auto;margin:0 0 0 .4rem;display:inline-block}.inline label{margin:0}

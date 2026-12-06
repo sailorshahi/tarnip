@@ -14,7 +14,7 @@ function toast(msg, bad) {
   document.body.append(t); setTimeout(() => t.classList.add("out"), 3200); setTimeout(() => t.remove(), 3800);
 }
 // Runs a Supabase call; shows its error and returns null when it fails.
-async function run(p) { const r = await p; if (r.error) { toast(r.error.message, true); return null; } return r.data ?? true; }
+async function run(p, raw) { const r = await p; if (r.error) { toast(r.error.message, true); return null; } return raw ? r : (r.data ?? true); }
 
 async function me() {
   const { data: { user } } = await sb.auth.getUser();
